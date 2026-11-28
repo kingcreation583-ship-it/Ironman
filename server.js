@@ -29,7 +29,7 @@ async function askEngine(userMessage) {
       'Authorization': `Bearer ${process.env.GROQ_KEY}`
     },
     body: JSON.stringify({
-      model: 'llama-3.1-8b-instant',
+      model:
       messages: [
         { role: 'system', content: IRONMAN_STYLE },
         { role: 'user', content: userMessage }
