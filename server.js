@@ -18,31 +18,42 @@ Rules:
 - Jab boss yaad rakhne ko bole, toh "✅ Done boss" bolo
 `;
 
+// ==========================================
+// GROQ ENGINE (Super Fast)
+// ==========================================
 async function askEngine(userMessage) {
-  const response = await fetch(
-    'https://api-inference.huggingface.co/models/meta-llama/Llama-3.1-8B-Instruct',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${process.env.HF_KEY}`
-      },
-      body: JSON.stringify({
-        inputs: `${IRONMAN_STYLE}\n\nBoss: ${userMessage}\nIronMan:`,
-        parameters: { max_new_tokens: 300, temperature: 0.7, return_full_text: false }
-      })
-    }
-  );
-  if (!response.ok) throw new Error('Engine fail');
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${process.env.GROQ_KEY}`
+    },
+    body: JSON.stringify({
+      model: 'llama-3.1-8b-instant',
+      messages: [
+        { role: 'system', content: IRONMAN_STYLE },
+        { role: 'user', content: userMessage }
+      ]
+    })
+  });
+  
+  if (!response.ok) {
+    const err = await response.text();
+    console.log('Groq Error:', err);
+    throw new Error('Engine fail');
+  }
+  
   const data = await response.json();
-  let reply = data[0]?.generated_text || '';
-  reply = reply.split('IronMan:').pop().trim();
-  return reply || 'Kuch samajh nahi aaya boss.';
+  return data.choices?.[0]?.message?.content || 'Kuch samajh nahi aaya boss.';
 }
 
+// ==========================================
+// REPLY LOGIC
+// ==========================================
 async function ironManReply(userMessage) {
   const lower = userMessage.toLowerCase();
 
+  // SAVE MEMORY
   if (lower.includes('yaad rakho')) {
     let content = userMessage.replace(/yaad rakho[:\s]*/i, '').trim();
     if (!content) return 'Kya yaad rakhna hai boss?';
@@ -50,6 +61,7 @@ async function ironManReply(userMessage) {
     return `✅ Done boss! Yaad rakh liya: "${content}"`;
   }
 
+  // DELETE MEMORY
   if (lower.includes('delete') || lower.includes('bhool')) {
     let keyword = userMessage.replace(/delete[:\s]*/i, '').replace(/bhool[:\s]*/i, '').replace(/jao[:\s]*/i, '').trim();
     if (!keyword) return 'Kya delete karna hai boss?';
@@ -59,6 +71,7 @@ async function ironManReply(userMessage) {
     return removed > 0 ? `🗑️ ${removed} memory delete kar di boss.` : `Kuch nahi mila "${keyword}" ke liye boss.`;
   }
 
+  // SHOW MEMORY
   if (lower.includes('memory') || lower.includes('kya yaad')) {
     if (memories.length === 0) return 'Abhi koi memory nahi hai boss.';
     let list = `Yeh sab yaad hai boss:\n\n`;
@@ -66,10 +79,17 @@ async function ironManReply(userMessage) {
     return list;
   }
 
-  try { return await askEngine(userMessage); }
-  catch { return 'Engine busy hai boss, 10-15 sec baad try karo.'; }
+  // NORMAL CHAT
+  try { 
+    return await askEngine(userMessage); 
+  } catch { 
+    return 'Engine busy hai boss, thodi der baad try karo.'; 
+  }
 }
 
+// ==========================================
+// API ROUTES
+// ==========================================
 app.post('/api/chat', async (req, res) => {
   const { message } = req.body;
   if (!message) return res.status(400).json({ error: 'Message bhejo boss!' });
@@ -78,7 +98,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 app.get('/', (req, res) => {
-  res.json({ status: 'IronMan online hai boss! 🤖', memories: memories.length });
+  res.json({ status: 'IronMan online hai boss! 🤖', memories: memories.length, engine: 'Groq Fast' });
 });
 
 const PORT = process.env.PORT || 3000;
